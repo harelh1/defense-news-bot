@@ -1,0 +1,269 @@
+# ============================================================
+#  הגדרות הבוט – אפשר לערוך את הקובץ הזה בחופשיות
+# ============================================================
+
+# --- מה מעניין אותך? (הטקסט הזה נשלח למודל ה-AI כהנחיה לסינון) ---
+interests: |
+  שלוש קטגוריות של ידיעות רלוונטיות:
+
+  1. israel – ביטחון ורכש ביטחוני הקשור לישראל:
+     עסקאות רכש ויצוא ביטחוני של ישראל או של חברות ישראליות (אלביט, רפאל, התעשייה האווירית,
+     תע"ש/IMI, ברק, אלתא, ועוד), חוזים, מכרזים, הסכמים כלכליים וביטחוניים, מיזוגים ורכישות,
+     השקעות בחברות ביטחוניות ישראליות, וכן הגבלות: אמברגו, סנקציות, חרמות, ביטול עסקאות,
+     הוצאת חברות מתערוכות, משיכת השקעות (divestment) מחברות שעובדות עם התעשייה הביטחונית הישראלית,
+     והגבלות יצוא/רישיונות על מדינות או חברות שמוכרות לישראל או קונות ממנה.
+
+  2. optics – אופטיקה בעולם:
+     כל ידיעה על חברות אופטיקה, אלקטרו-אופטיקה ופוטוניקה בעולם (למשל Teledyne FLIR, Safran,
+     Hensoldt, Thales, Leonardo DRS, L3Harris, Elbit Elop, Jenoptik, Zeiss, Coherent, Lumentum,
+     Excelitas, Ophir, Opgal, Controp, SCD ועוד) ועל נושאי אופטיקה: חוזים, רכישות, מיזוגים,
+     השקעות, דוחות כספיים, הגבלות יצוא, מגבלות שרשרת אספקה (גרמניום, גליום וכו'), מערכות
+     ראיית לילה, הדמיה תרמית, לייזרים (כולל נשק לייזר), חיישנים אופטיים, LiDAR, פריצות דרך טכנולוגיות.
+     לא רלוונטי: ביקורות מוצרים לצרכן (מצלמות/טלפונים), חנויות משקפיים, מבצעים ופרסומות.
+
+  3. budgets – תקציבים ביטחוניים בינלאומיים:
+     תקציבי ביטחון של מדינות בעולם (כולל ישראל): אישור או דיון בתקציב ביטחון, הגדלה/קיצוץ,
+     יעדי הוצאה ביטחונית (כמו יעד נאט"ו), חבילות סיוע ביטחוני, תוכניות רכש רב-שנתיות,
+     ודוחות על הוצאות ביטחוניות עולמיות (למשל SIPRI).
+
+  לא רלוונטי: דיווחים מבצעיים/קרביים רגילים בלי היבט של רכש, עסקאות, הגבלות, תקציב או תעשייה;
+  ידיעות פוליטיות כלליות; ספורט ורכילות.
+
+# --- הגדרות כלליות ---
+settings:
+  max_candidates_per_run: 30     # כמה ידיעות לכל היותר נבדקות בכל ריצה (כולן בקריאה אחת למודל)
+  max_age_hours: 36              # ידיעות ישנות מזה מתעלמים
+  first_run_hours: 4             # בריצה הראשונה – רק ידיעות מה-4 שעות האחרונות (כדי לא להציף)
+  article_chars: 4000            # כמה תווים מכל כתבה נשלחים למודל
+  recent_sent_memory: 60         # כמה כותרות אחרונות לזכור כדי למנוע כפילויות
+  # מודלים של Gemini לפי סדר עדיפות. אם אחד נחסם (מכסה) – עוברים לבא.
+  models:
+    - gemini-2.5-flash
+    - gemini-flash-latest
+    - gemini-2.5-flash-lite
+    - gemini-flash-lite-latest
+
+# --- מילות מפתח לסינון ראשוני (לפני ה-AI) ---
+keywords:
+  israel:
+    - Israel
+    - Israeli
+    - Israël
+    - israélien
+    - israelisch
+    - Israele
+    - IDF
+    - IMOD
+    - SIBAT
+    - Elbit
+    - Rafael Advanced
+    - Israel Aerospace
+    - IAI
+    - Iron Dome
+    - David's Sling
+    - Arrow 3
+    - Arrow 4
+    - Barak MX
+    - Spike missile
+    - Iron Beam
+    - Hermes 900
+    - Heron
+    - ELTA
+    - ישראל
+    - צה"ל
+    - משרד הביטחון
+    - סיב"ט
+    - אלביט
+    - רפאל
+    - התעשייה האווירית
+    - תעשייה אווירית
+    - כיפת ברזל
+    - קלע דוד
+    - חץ 3
+    - אור איתן
+  defense:
+    - defense
+    - defence
+    - military
+    - arms
+    - weapons
+    - missile
+    - procurement
+    - contract
+    - deal
+    - acquisition
+    - acquire
+    - merger
+    - tender
+    - export
+    - embargo
+    - sanction
+    - sanctions
+    - boycott
+    - divest
+    - divestment
+    - blacklist
+    - ban
+    - licence
+    - license
+    - budget
+    - défense
+    - armement
+    - Rüstung
+    - defensa
+    - difesa
+    - ביטחון
+    - ביטחוני
+    - רכש
+    - עסקה
+    - חוזה
+    - יצוא
+    - אמברגו
+    - סנקציות
+    - חרם
+    - תקציב
+  optics:
+    - optics
+    - optical
+    - optic
+    - electro-optic
+    - electro-optical
+    - electro-optics
+    - optronic
+    - optronics
+    - photonics
+    - photonic
+    - laser
+    - lasers
+    - infrared
+    - thermal imaging
+    - thermal camera
+    - night vision
+    - LiDAR
+    - germanium
+    - Teledyne FLIR
+    - FLIR
+    - Hensoldt
+    - Jenoptik
+    - Zeiss
+    - Coherent Corp
+    - Lumentum
+    - Excelitas
+    - Leonardo DRS
+    - Safran Electronics
+    - Elop
+    - Ophir
+    - Opgal
+    - Controp
+    - optique
+    - optronique
+    - Optik
+    - óptica
+    - ottica
+    - אופטיקה
+    - אופטי
+    - אלקטרו-אופטיקה
+    - אלקטרואופטיקה
+    - לייזר
+    - ראיית לילה
+    - תרמי
+  budgets:
+    - defense budget
+    - defence budget
+    - defense spending
+    - defence spending
+    - military budget
+    - military spending
+    - military expenditure
+    - defense bill
+    - NDAA
+    - SIPRI
+    - "% of GDP"
+    - budget de la défense
+    - Verteidigungshaushalt
+    - Wehretat
+    - presupuesto de defensa
+    - bilancio della difesa
+    - תקציב הביטחון
+    - תקציב ביטחון
+    - הוצאות ביטחון
+
+# --- שאילתות חיפוש ב-Google News (מכסה אלפי אתרי חדשות בעולם) ---
+query_sets:
+  english:
+    - 'Israel (defense OR defence) (contract OR deal OR procurement OR acquisition OR export)'
+    - 'Israel (arms OR weapons) (embargo OR sanctions OR ban OR boycott OR licence OR license)'
+    - '(Elbit OR "Rafael Advanced" OR "Israel Aerospace Industries" OR IAI) (contract OR deal OR order OR acquisition)'
+    - '"Israeli defense" OR "Israeli defence" companies (exclude OR banned OR divest OR restrict)'
+    - '("Iron Dome" OR "David''s Sling" OR "Arrow 3" OR "Barak MX" OR "Spike missile" OR "Iron Beam") (buy OR purchase OR contract OR deal)'
+    - '("electro-optical" OR "electro-optics" OR optronics) (contract OR acquisition OR order OR deal)'
+    - 'photonics (acquisition OR merger OR contract OR funding OR investment OR earnings)'
+    - '("thermal imaging" OR "night vision" OR infrared) (contract OR acquisition OR export)'
+    - 'optics company (acquisition OR merger OR contract OR earnings)'
+    - '("laser weapon" OR "high-energy laser" OR "directed energy") (contract OR test OR deal)'
+    - '("defense budget" OR "defence budget" OR "military spending" OR "defense spending")'
+    - '(NATO OR "% of GDP") (defense OR defence) spending target'
+  hebrew:
+    - 'רכש ביטחוני'
+    - '(אלביט OR רפאל OR "התעשייה האווירית") (עסקה OR חוזה OR הסכם OR הזמנה)'
+    - '"משרד הביטחון" (עסקה OR רכש OR חוזה)'
+    - '"יצוא ביטחוני" OR סיב"ט'
+    - 'אמברגו נשק ישראל'
+    - 'אלקטרו-אופטיקה OR אופטיקה'
+    - 'לייזר ביטחוני OR "אור איתן"'
+    - '"תקציב הביטחון"'
+  french:
+    - 'Israël (défense OR armement) (contrat OR embargo OR exportation)'
+    - 'optronique OR photonique (contrat OR acquisition)'
+    - '"budget de la défense"'
+  german:
+    - 'Israel (Rüstung OR Waffen) (Export OR Embargo OR Auftrag)'
+    - '(Optronik OR Photonik OR Optik) (Auftrag OR Übernahme OR Rüstung)'
+    - 'Verteidigungshaushalt OR Verteidigungsausgaben'
+  spanish:
+    - 'Israel (defensa OR armas) (contrato OR embargo OR compra)'
+    - '"presupuesto de defensa" OR "gasto en defensa"'
+
+sources:
+  google_news:
+    enabled: true
+    window: 'when:1d'
+    editions:
+      - { hl: en-US, gl: US, ceid: 'US:en', queries: english }
+      - { hl: en-GB, gl: GB, ceid: 'GB:en', queries: english }
+      - { hl: en-IN, gl: IN, ceid: 'IN:en', queries: english }
+      - { hl: iw,    gl: IL, ceid: 'IL:he', queries: hebrew }
+      - { hl: fr,    gl: FR, ceid: 'FR:fr', queries: french }
+      - { hl: de,    gl: DE, ceid: 'DE:de', queries: german }
+      - { hl: es-419, gl: US, ceid: 'US:es-419', queries: spanish }
+
+  # GDELT – מאגר שסורק חדשות מכל העולם ב-65 שפות
+  gdelt:
+    enabled: true
+    timespan: 3h
+    max_records: 75
+    queries:
+      - '(Israel OR Israeli) (defense OR defence OR military OR arms) (contract OR deal OR procurement OR embargo OR sanctions OR export)'
+      - '(Elbit OR "Rafael Advanced" OR "Israel Aerospace Industries")'
+      - '("electro-optical" OR optronics OR photonics OR "thermal imaging" OR "night vision")'
+      - '("defense budget" OR "defence budget" OR "military spending" OR "defense spending")'
+
+  # אתרי חדשות ייעודיים (RSS). always: true = כל ידיעה מהאתר נבדקת, גם בלי מילות מפתח
+  rss:
+    - { name: Defense News,        url: 'https://www.defensenews.com/arc/outboundfeeds/rss/?outputType=xml' }
+    - { name: Breaking Defense,    url: 'https://breakingdefense.com/feed/' }
+    - { name: Defense One,         url: 'https://www.defenseone.com/rss/all/' }
+    - { name: UK Defence Journal,  url: 'https://www.ukdefencejournal.org.uk/feed/' }
+    - { name: EDR Magazine,        url: 'https://www.edrmagazine.eu/feed' }
+    - { name: Armada International, url: 'https://www.armadainternational.com/feed/' }
+    - { name: Defense Mirror,      url: 'https://www.defensemirror.com/rss' }
+    - { name: IDRW (India),        url: 'https://idrw.org/feed/' }
+    - { name: Israel Defense,      url: 'https://www.israeldefense.co.il/en/rss.xml', always: true }
+    - { name: ישראל דיפנס,         url: 'https://www.israeldefense.co.il/rss.xml', always: true }
+    - { name: Times of Israel,     url: 'https://www.timesofisrael.com/feed/' }
+    - { name: Jerusalem Post,      url: 'https://www.jpost.com/rss/rssfeedsfrontpage.aspx' }
+    - { name: Israel Hayom,        url: 'https://www.israelhayom.com/feed/' }
+    - { name: ynet,                url: 'https://www.ynet.co.il/Integration/StoryRss2.xml' }
+    - { name: Military Aerospace,  url: 'https://www.militaryaerospace.com/__rss/website-scheduled-content.xml?input=%7B%22sectionAlias%22%3A%22home%22%7D', always: true }
+    - { name: Laser Focus World,   url: 'https://www.laserfocusworld.com/__rss/website-scheduled-content.xml?input=%7B%22sectionAlias%22%3A%22home%22%7D', always: true }
+    - { name: Photonics.com,       url: 'https://www.photonics.com/rss.aspx', always: true }
