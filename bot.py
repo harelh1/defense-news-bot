@@ -410,8 +410,9 @@ def call_gemini(api_key, models, system, user):
 
 
 def build_user_prompt(batch, recent_sent):
-    lines = ["RECENTLY SENT STORIES (for duplicate detection):"]
-    lines += [f"- {s}" for s in recent_sent[-40:]] or ["- (none)"]
+    lines = ["RECENTLY SENT STORIES (already sent to the reader – any item about the same event "
+             "must be marked duplicate=true, even if from another source, language or with new minor details):"]
+    lines += [f"- {s['h']}" for s in recent_sent[-60:]] or ["- (none)"]
     lines.append("\nITEMS:")
     for it in batch:
         pub = it["published"].strftime("%Y-%m-%d %H:%M UTC") if it["published"] else "unknown"
@@ -419,6 +420,49 @@ def build_user_prompt(batch, recent_sent):
         lines.append(f'<item id="{it["id"]}">\nTITLE: {it["title"]}\nSOURCE: {it["source"]} '
                      f'({urlparse(it["url"]).netloc})\nDATE: {pub}\nTEXT:\n{body}\n</item>')
     return "\n".join(lines)
+
+
+# ------------------------------------------------------------ duplicate check
+def _grams(text):
+    t = re.sub(r"[^\w\s]", " ", (text or "").lower())
+    t = re.sub(r"\s+", " ", t).strip()
+    return {t[i:i + 3] for i in range(len(t) - 2)}
+
+
+def _numbers(text):
+    return set(re.findall(r"\d+(?:[.,]\d+)?", text or ""))
+
+
+def similarity(a, b):
+    """Character-trigram overlap (robust to Hebrew prefixes like ה/ב/ל/ו)."""
+    ga, gb = _grams(a), _grams(b)
+    if not ga or not gb:
+        return 0.0
+    return len(ga & gb) / min(len(ga), len(gb))
+
+
+def find_duplicate(headline_he, title, records, threshold=0.6):
+    """Return the already-sent record this story duplicates, or None."""
+    nums = _numbers(headline_he)
+    for rec in reversed(records):
+        if title and rec.get("t") and similarity(title, rec["t"]) >= 0.85:
+            return rec
+        if similarity(headline_he, rec.get("h", "")) >= threshold:
+            rec_nums = _numbers(rec.get("h", ""))
+            if nums and rec_nums and not (nums & rec_nums):
+                continue  # different amounts/numbers -> probably a different deal
+            return rec
+    return None
+
+
+def sent_records(state):
+    """Normalise state['sent'] (older versions stored plain strings)."""
+    recs = []
+    for s in state.get("sent", []):
+        recs.append(s if isinstance(s, dict) else {"h": str(s), "t": "", "ts": ""})
+    cutoff = (now() - timedelta(days=4)).isoformat()
+    state["sent"] = [r for r in recs if not r.get("ts") or r["ts"] >= cutoff]
+    return state["sent"]
 
 
 # ------------------------------------------------------------------ telegram
@@ -448,6 +492,10 @@ def tg_send(token, chat_id, text):
             r = requests.post(f"https://api.telegram.org/bot{token}/sendMessage", timeout=30, json={
                 "chat_id": chat_id, "text": text, "parse_mode": "HTML",
                 "link_preview_options": {"is_disabled": True}})
+        except requests.exceptions.ReadTimeout:
+            # The request reached Telegram and may have been delivered – don't resend (duplicate risk).
+            log.warning("Telegram read timeout – assuming delivered")
+            return True
         except requests.RequestException as e:
             log.error("Telegram error: %s", type(e).__name__)
             time.sleep(3)
@@ -483,7 +531,7 @@ def load_state():
 def save_state(state, keep_sent):
     cutoff = (now() - timedelta(days=10)).isoformat()
     state["seen"] = {k: v for k, v in state["seen"].items() if v >= cutoff}
-    state["sent"] = state["sent"][-keep_sent:]
+    state["sent"] = state["sent"][-max(keep_sent, 150):]
     state["fail"] = dict(list(state.get("fail", {}).items())[-300:])
     STATE_FILE.parent.mkdir(exist_ok=True)
     STATE_FILE.write_text(json.dumps(state, ensure_ascii=False, indent=0), encoding="utf-8")
@@ -510,6 +558,7 @@ def main():
 
     token = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
     chat_ids = [c.strip() for c in os.environ.get("TELEGRAM_CHAT_ID", "").split(",") if c.strip()]
+    chat_ids = list(dict.fromkeys(chat_ids))  # same ID twice -> would get every message twice
     api_key = os.environ.get("GEMINI_API_KEY", "").strip()
     models = [m.strip() for m in os.environ.get("GEMINI_MODEL", "").split(",") if m.strip()] \
         or st.get("models", ["gemini-2.5-flash"])
@@ -535,6 +584,7 @@ def main():
     items = collect_rss(cfg) + collect_google(cfg) + collect_gdelt(cfg)
 
     # 2. dedupe / age / pre-filter
+    records = sent_records(state)  # stories already sent (last 4 days)
     max_age = timedelta(hours=st.get("first_run_hours", 4) if first_run else st.get("max_age_hours", 36))
     matchers = {k: Matcher(v) for k, v in cfg.get("keywords", {}).items()}
     for k in ("israel", "defense", "optics", "military", "budgets"):
@@ -550,7 +600,8 @@ def main():
         batch_keys.update(keys)
         too_old = it["published"] and now() - it["published"] > max_age
         is_cand, score = score_item(it, matchers)
-        if too_old or not is_cand:
+        same_as_sent = any(r.get("t") and similarity(it["title"], r["t"]) >= 0.85 for r in records)
+        if too_old or not is_cand or same_as_sent:
             for k in keys:
                 seen[k] = ts
             skipped += 1
@@ -594,7 +645,7 @@ def main():
 
     # 4. AI
     system = SYSTEM_PROMPT.format(interests=cfg.get("interests", ""))
-    user = build_user_prompt(final, state["sent"])
+    user = build_user_prompt(final, records)
     try:
         model, results = call_gemini(api_key, models, system, user)
     except QuotaError as e:
@@ -630,6 +681,11 @@ def main():
             fails.pop(fk, None)
             wants_send = False
         if wants_send:
+            dup = find_duplicate(res["headline_he"], it["title"], records)
+            if dup:
+                log.info("duplicate skipped: %s  ==  %s", res["headline_he"][:70], dup.get("h", "")[:70])
+                wants_send = False
+        if wants_send:
             msg = format_message(it, res)
             if args.dry_run:
                 print("\n" + "=" * 60 + "\n" + msg)
@@ -637,7 +693,7 @@ def main():
                 ok = send_all(token, chat_ids, msg)
             if ok:
                 sent_count += 1
-                state["sent"].append(res["headline_he"][:160])
+                records.append({"h": res["headline_he"][:200], "t": it["title"][:200], "ts": ts})
         if ok:
             fails.pop(it["keys"][0], None)
             for k in it["keys"]:
