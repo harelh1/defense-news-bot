@@ -338,8 +338,12 @@ RULES:
     covering the key facts: parties, systems/products, amounts, dates, context and significance.
     Use only facts from the provided text. If only the headline is available, write 1-2 sentences
     and end with "(הסיכום מבוסס על הכותרת בלבד)".
-  * Use the accepted Hebrew names: אלביט מערכות, רפאל, התעשייה האווירית, משרד הביטחון, נאט"ו וכו'.
+  * Use the accepted Hebrew names: אלביט מערכות, רפאל, התעשייה האווירית, משרד הביטחון, נאט״ו וכו׳.
     Keep product names in English if no common Hebrew name exists.
+  * CRITICAL: NEVER put the ASCII double-quote character (") inside any text value – it breaks the
+    JSON and cuts the text. In Hebrew abbreviations ALWAYS use the Hebrew gershayim character ״
+    (U+05F4), e.g. צה״ל, מנכ״ל, סמנכ״ל, רמטכ״ל, נאט״ו, מל״ט, ארה״ב, and the geresh ׳ (U+05F3)
+    instead of an apostrophe. For quotations use „ ” or single quotes.
 - For irrelevant items return only id and relevant=false.
 - Return a JSON array with one object per item, in the same order."""
 
@@ -418,6 +422,13 @@ def build_user_prompt(batch, recent_sent):
 
 
 # ------------------------------------------------------------------ telegram
+def output_looks_ok(res):
+    """Reject truncated AI answers (e.g. headline cut at a stray quote, empty summary)."""
+    headline = (res.get("headline_he") or "").strip()
+    summary = (res.get("summary_he") or "").strip()
+    return len(headline) >= 20 and len(headline.split()) >= 4 and len(summary) >= 40
+
+
 def format_message(item, res):
     cat = CATEGORY_LABEL.get(res.get("category"), "🛡️ ביטחון")
     headline = html.escape(res.get("headline_he", "").strip() or item["title"])
@@ -473,6 +484,7 @@ def save_state(state, keep_sent):
     cutoff = (now() - timedelta(days=10)).isoformat()
     state["seen"] = {k: v for k, v in state["seen"].items() if v >= cutoff}
     state["sent"] = state["sent"][-keep_sent:]
+    state["fail"] = dict(list(state.get("fail", {}).items())[-300:])
     STATE_FILE.parent.mkdir(exist_ok=True)
     STATE_FILE.write_text(json.dumps(state, ensure_ascii=False, indent=0), encoding="utf-8")
 
@@ -600,12 +612,24 @@ def main():
 
     # 5. send
     sent_count = 0
+    fails = state.setdefault("fail", {})
     for it in final:
         res = by_id.get(it["id"])
         if res is None:
             continue  # model skipped it -> retry next run
         ok = True
-        if res.get("relevant") and not res.get("duplicate") and res.get("headline_he"):
+        wants_send = res.get("relevant") and not res.get("duplicate")
+        if wants_send and not output_looks_ok(res):
+            # Broken/truncated AI output: never send it. Retry next run, give up after 2 tries.
+            fk = it["keys"][0]
+            fails[fk] = fails.get(fk, 0) + 1
+            log.warning("bad AI output (try %d) for: %s | headline=%r",
+                        fails[fk], it["title"][:80], res.get("headline_he", "")[:40])
+            if fails[fk] < 2:
+                continue
+            fails.pop(fk, None)
+            wants_send = False
+        if wants_send:
             msg = format_message(it, res)
             if args.dry_run:
                 print("\n" + "=" * 60 + "\n" + msg)
@@ -615,6 +639,7 @@ def main():
                 sent_count += 1
                 state["sent"].append(res["headline_he"][:160])
         if ok:
+            fails.pop(it["keys"][0], None)
             for k in it["keys"]:
                 seen[k] = ts
     log.info("sent %d messages", sent_count)
