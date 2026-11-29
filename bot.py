@@ -59,7 +59,7 @@ session.headers.update({"User-Agent": UA, "Accept-Language": "en-US,en;q=0.9,he;
 
 CATEGORY_LABEL = {
     "israel": "🇮🇱 ישראל – ביטחון ורכש",
-    "optics": "🔭 אופטיקה",
+    "optics": "🔭 אופטיקה ביטחונית",
     "budgets": "💰 תקציבים ביטחוניים",
 }
 
@@ -262,12 +262,13 @@ class Matcher:
 def score_item(item, m):
     text = f"{item['title']} {item['snippet']}"
     isr, dfn, opt, bud = m["israel"](text), m["defense"](text), m["optics"](text), m["budgets"](text)
+    mil = m["military"](text)
     score = 0
     if isr and dfn:
         score += 3
     elif isr:
         score += 1
-    if opt:
+    if opt and mil:  # optics only counts in a military / defense context
         score += 2
     if bud:
         score += 2
@@ -524,7 +525,7 @@ def main():
     # 2. dedupe / age / pre-filter
     max_age = timedelta(hours=st.get("first_run_hours", 4) if first_run else st.get("max_age_hours", 36))
     matchers = {k: Matcher(v) for k, v in cfg.get("keywords", {}).items()}
-    for k in ("israel", "defense", "optics", "budgets"):
+    for k in ("israel", "defense", "optics", "military", "budgets"):
         matchers.setdefault(k, Matcher([]))
 
     batch_keys, candidates, skipped = set(), [], 0
